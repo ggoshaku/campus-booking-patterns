@@ -1,5 +1,7 @@
 package ru.edu.campus.service;
 
+import ru.edu.campus.event.BookingListener;
+import ru.edu.campus.event.ConsoleNotifier;
 import ru.edu.campus.external.LegacyTimetableApi;
 import ru.edu.campus.model.Booking;
 import ru.edu.campus.model.BookingRequest;
@@ -22,11 +24,13 @@ public final class BookingService {
     private final List<Room> rooms;
     private final Map<EventType, RoomSelectionPolicy> policies;
     private final TimetablePort timetable;
+    private final List<BookingListener> listeners = new ArrayList<>();
     private final List<Booking> bookings = new ArrayList<>();
     private long nextId = 1;
 
     public BookingService(List<Room> rooms, LegacyTimetableApi legacyApi) {
         this(rooms, RoomPolicies.standard(), new LegacyTimetableAdapter(legacyApi));
+        addListener(new ConsoleNotifier());
     }
 
     public BookingService(List<Room> rooms, Map<EventType, RoomSelectionPolicy> policies,
@@ -34,6 +38,10 @@ public final class BookingService {
         this.rooms = List.copyOf(rooms);
         this.policies = Map.copyOf(policies);
         this.timetable = Objects.requireNonNull(timetable, "timetable");
+    }
+
+    public void addListener(BookingListener listener) {
+        listeners.add(Objects.requireNonNull(listener, "listener"));
     }
 
     public Booking book(BookingRequest request) {
@@ -50,8 +58,7 @@ public final class BookingService {
 
         Booking booking = new Booking(nextId++, candidates.get(0), request);
         bookings.add(booking);
-        System.out.println("[notification] Confirmed " + booking.id()
-            + " for " + request.organizer());
+        listeners.forEach(listener -> listener.bookingCreated(booking));
         return booking;
     }
 
@@ -59,7 +66,7 @@ public final class BookingService {
         for (int i = 0; i < bookings.size(); i++) {
             if (bookings.get(i).id() == bookingId) {
                 Booking removed = bookings.remove(i);
-                System.out.println("[notification] Cancelled " + removed.id());
+                listeners.forEach(listener -> listener.bookingCancelled(removed));
                 return true;
             }
         }

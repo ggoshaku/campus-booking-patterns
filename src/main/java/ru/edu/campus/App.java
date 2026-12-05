@@ -1,6 +1,7 @@
 package ru.edu.campus;
 
 import ru.edu.campus.data.DemoData;
+import ru.edu.campus.event.ConsoleNotifier;
 import ru.edu.campus.external.LegacyTimetableApi;
 import ru.edu.campus.external.ModernTimetableApi;
 import ru.edu.campus.model.BookingRequest;
@@ -18,6 +19,7 @@ public final class App {
     public static void main(String[] args) {
         String source = args.length > 0 ? args[0] : "legacy";
         BookingService bookingService = new BookingService(DemoData.rooms(), RoomPolicies.standard(), timetable(source));
+        bookingService.addListener(new ConsoleNotifier());
         ReceiptFormatter formatter = new ReceiptFormatter();
         LocalDate day = LocalDate.of(2026, 12, 1);
         System.out.println("Timetable source: " + source);
