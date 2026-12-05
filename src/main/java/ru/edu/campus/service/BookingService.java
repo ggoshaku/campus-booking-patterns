@@ -7,29 +7,33 @@ import ru.edu.campus.model.EventType;
 import ru.edu.campus.model.Room;
 import ru.edu.campus.policy.RoomPolicies;
 import ru.edu.campus.policy.RoomSelectionPolicy;
+import ru.edu.campus.schedule.LegacyTimetableAdapter;
+import ru.edu.campus.schedule.TimeRange;
+import ru.edu.campus.schedule.TimetablePort;
 
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public final class BookingService {
     private final List<Room> rooms;
     private final Map<EventType, RoomSelectionPolicy> policies;
-    private final LegacyTimetableApi legacyApi;
+    private final TimetablePort timetable;
     private final List<Booking> bookings = new ArrayList<>();
     private long nextId = 1;
 
     public BookingService(List<Room> rooms, LegacyTimetableApi legacyApi) {
-        this(rooms, RoomPolicies.standard(), legacyApi);
+        this(rooms, RoomPolicies.standard(), new LegacyTimetableAdapter(legacyApi));
     }
 
     public BookingService(List<Room> rooms, Map<EventType, RoomSelectionPolicy> policies,
-                          LegacyTimetableApi legacyApi) {
+                          TimetablePort timetable) {
         this.rooms = List.copyOf(rooms);
         this.policies = Map.copyOf(policies);
-        this.legacyApi = legacyApi;
+        this.timetable = Objects.requireNonNull(timetable, "timetable");
     }
 
     public Booking book(BookingRequest request) {
@@ -67,16 +71,8 @@ public final class BookingService {
     }
 
     private boolean isFree(Room room, BookingRequest request) {
-        // Legacy vendor returns text, but the service knows its format and parses it here.
-        Map<String, String> occupied = legacyApi.loadBusyHours(request.date().toString());
-        String text = occupied.getOrDefault(room.id(), "");
-        if (!text.isBlank()) {
-            for (String interval : text.split(";")) {
-                String[] parts = interval.trim().split("-");
-                LocalTime start = LocalTime.parse(parts[0]);
-                LocalTime end = LocalTime.parse(parts[1]);
-                if (overlap(request.start(), request.end(), start, end)) return false;
-            }
+        for (TimeRange busy : timetable.busyIntervals(room.id(), request.date())) {
+            if (overlap(request.start(), request.end(), busy.start(), busy.end())) return false;
         }
         for (Booking current : bookings) {
             if (current.room().id().equals(room.id())

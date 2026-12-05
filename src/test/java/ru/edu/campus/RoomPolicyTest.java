@@ -10,6 +10,7 @@ import ru.edu.campus.model.RoomType;
 import ru.edu.campus.policy.LecturePolicy;
 import ru.edu.campus.policy.RoomPolicies;
 import ru.edu.campus.policy.RoomSelectionPolicy;
+import ru.edu.campus.schedule.LegacyTimetableAdapter;
 import ru.edu.campus.service.BookingService;
 
 import java.time.LocalDate;
@@ -61,14 +62,14 @@ class RoomPolicyTest {
         Map<EventType, RoomSelectionPolicy> policies = new EnumMap<>(EventType.class);
         policies.put(EventType.LECTURE, (room, req) ->
             room.type() == RoomType.SEMINAR_ROOM && room.capacity() >= req.attendees());
-        BookingService service = new BookingService(DemoData.rooms(), policies, new LegacyTimetableApi());
+        BookingService service = new BookingService(DemoData.rooms(), policies, new LegacyTimetableAdapter(new LegacyTimetableApi()));
         assertEquals("C301", service.book(request(EventType.LECTURE, 15, "11:00", "12:00")).room().id());
     }
 
     @Test
     void typeWithoutPolicyIsRejected() {
         Map<EventType, RoomSelectionPolicy> onlyLecture = Map.of(EventType.LECTURE, new LecturePolicy());
-        BookingService service = new BookingService(DemoData.rooms(), onlyLecture, new LegacyTimetableApi());
+        BookingService service = new BookingService(DemoData.rooms(), onlyLecture, new LegacyTimetableAdapter(new LegacyTimetableApi()));
         assertThrows(UnsupportedOperationException.class,
             () -> service.book(request(EventType.HYBRID, 10, "11:00", "12:00")));
     }
