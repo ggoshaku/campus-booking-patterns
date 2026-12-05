@@ -13,6 +13,7 @@ public final class RoomPolicies {
         policies.put(EventType.LECTURE, new LecturePolicy());
         policies.put(EventType.EXAM, new ExamPolicy());
         policies.put(EventType.LAB, new LabPolicy());
+        policies.put(EventType.HYBRID, new HybridPolicy());
         return policies;
     }
 }
